@@ -48,6 +48,23 @@ def current_slot_index(times):
     diffs = [abs(mins - (int(t.split(":")[0]) * 60 + int(t.split(":")[1]))) for t in times]
     return diffs.index(min(diffs))
 
+def ran_today():
+    """האם כבר הייתה היום ריצה אמיתית (לפי logs/results.csv)."""
+    import csv
+    today = datetime.now().strftime("%Y-%m-%d")
+    try:
+        with open("logs/results.csv", encoding="utf-8-sig") as f:
+            return any(r["mode"] == "real" and r["time"].startswith(today) for r in csv.DictReader(f))
+    except FileNotFoundError:
+        return False
+
+def should_post(times):
+    """מפרסמים אם השעה של היום כבר הגיעה ועוד לא הייתה ריצה היום.
+    ככה ריצה שהתפספסה (מחשב כבוי) מתבצעת ברגע שהמחשב נדלק."""
+    now = datetime.now()
+    h, m = map(int, times[now.date().toordinal() % len(times)].split(":"))
+    return now.hour * 60 + now.minute >= h * 60 + m - 5 and not ran_today()
+
 def main():
     config = load_config()
     times = config.get("schedule", {}).get("times", ["16:30", "20:30"])
@@ -56,14 +73,15 @@ def main():
     slot = current_slot_index(times)
     log.info(f"התחלה {'[בדיקת שינה] ' if TEST else ''}| שעה {times[slot]} | מחשב היה ריק: {woke_for_us}")
 
-    if TEST or is_todays_slot(slot, len(times)):
+    NOW = "--now" in sys.argv   # run_now.bat: לפרסם עכשיו בלי לחכות לשעה
+    if TEST or (NOW and not ran_today()) or should_post(times):
         try:
             run_post_safe()
             log.info("סיום פרסום")
         except Exception as e:
             log.info(f"שגיאה: {e}")
     else:
-        log.info("היום מפרסמים בשעה אחרת – לא מפרסם")
+        log.info("כבר פורסם היום / עוד לא הגיעה השעה של היום – לא מפרסם")
 
     if not TEST:
         import report

@@ -48,6 +48,18 @@ def current_slot_index(times):
     diffs = [abs(mins - (int(t.split(":")[0]) * 60 + int(t.split(":")[1]))) for t in times]
     return diffs.index(min(diffs))
 
+def wait_for_internet(max_seconds=180):
+    """אחרי התעוררות משינה ה-WiFi לוקח זמן להתחבר. מחכים עד 3 דקות לפני שמתחילים."""
+    import urllib.request
+    start = time.time()
+    while time.time() - start < max_seconds:
+        try:
+            urllib.request.urlopen("https://www.facebook.com", timeout=10)
+            return True
+        except Exception:
+            time.sleep(10)
+    return False
+
 def ran_today():
     """האם כבר הייתה היום ריצה אמיתית (לפי logs/results.csv)."""
     import csv
@@ -75,6 +87,8 @@ def main():
 
     NOW = "--now" in sys.argv   # run_now.bat: לפרסם עכשיו בלי לחכות לשעה
     if TEST or (NOW and not ran_today()) or should_post(times):
+        if not wait_for_internet():
+            log.info("אין אינטרנט גם אחרי 3 דקות – מנסה בכל זאת")
         try:
             run_post_safe()
             log.info("סיום פרסום")

@@ -173,12 +173,17 @@ def load_cookies(driver):
     time.sleep(2)
     return True
 
+def is_logged_in(driver):
+    """מחובר לפייסבוק רק אם יש cookie בשם c_user (הכתובת לבד לא מספיקה)."""
+    try: return driver.get_cookie("c_user") is not None and "login" not in driver.current_url
+    except Exception: return False
+
 def ensure_logged_in(driver):
-    if load_cookies(driver) and "login" not in driver.current_url:
+    if load_cookies(driver) and is_logged_in(driver):
         return
     if os.environ.get("BOT_SCHEDULED"):
         # ריצה אוטומטית – אין מי שיתחבר, לא מחכים לנצח
-        raise RuntimeError("Facebook logged you out – run run_once.bat and log in again")
+        raise RuntimeError("Facebook logged you out – run test_live.bat and log in again")
     driver.set_window_position(0, 0)   # מחזירים את החלון למסך כדי שתוכל להתחבר
     driver.maximize_window()
     driver.get("https://www.facebook.com")
@@ -378,6 +383,7 @@ def run_post():
     started = datetime.now()
     run_mode = "demo" if os.environ.get("BOT_DEMO") else "real"
     results = []
+    run_id = started.strftime("%Y%m%d_%H%M%S")
     keep_awake(True)
     driver = create_driver()
     try:
@@ -394,6 +400,8 @@ def run_post():
             except Exception as e:
                 ok, reason = False, f"Error: {str(e)[:80]}"
             if not ok:
+                if not is_logged_in(driver):
+                    raise RuntimeError("Facebook logged you out – run test_live.bat and log in again")
                 return "failed", reason
             time.sleep(5)
             after = report.content_counts(driver, gid, snippet)
@@ -408,6 +416,7 @@ def run_post():
             results.append({"id": group["id"], "name": group["name"], "text": text_file,
                             "status": status, "reason": reason, "attempts": 1,
                             "_message": message})
+            report.save_results([results[-1]], run_id, run_mode)   # נשמר מיד
             print(f"{report.ICONS[status]} {report.NAMES[status]} {reason}")
             logging.info(f"{report.NAMES[status]} – '{group['name']}' | {text_file} {reason}")
             if status != "failed" and run_mode == "real":
@@ -430,12 +439,12 @@ def run_post():
             for r in failed:
                 status, reason = attempt({"id": r["id"], "name": r["name"]}, r["_message"], r["text"])
                 r.update(status=status, reason=reason or r["reason"], attempts=2)
+                report.save_results([r], run_id, run_mode)
                 logging.info(f"ניסיון חוזר: {report.NAMES[status]} – '{r['name']}' {reason}")
                 if status != "failed" and run_mode == "real":
                     state[r["id"]] = datetime.now().isoformat(timespec="seconds")
                     save_state(state)
 
-        report.save_results(results, started.strftime("%Y%m%d_%H%M%S"), run_mode)
         text = report.build_report(results, started, run_mode, notes)
         print("\n" + text)
         report.send_discord(text)
@@ -458,8 +467,9 @@ def run_post_safe():
             logging.info(f"הריצה נכשלה ({attempt}/2): {e}")
             if attempt < 2: time.sleep(60)
             else:
-                report.send_discord(f"❌ **Run {datetime.now():%a %d/%m/%Y · %H:%M} failed completely** – nothing was posted.\n"
-                                    f"Reason: {str(e)[:300]}")
+                report.send_discord(f"❌ **Run {datetime.now():%a %d/%m/%Y · %H:%M} stopped**\n"
+                                    f"Reason: {str(e)[:300]}\n"
+                                    f"Groups posted before the stop are saved in logs/results.csv.")
 
 def is_todays_slot(slot_index, slots_count):
     """פוסט אחד ביום – כל יום משתמשים בשעה אחרת מהרשימה (מתחלף)."""

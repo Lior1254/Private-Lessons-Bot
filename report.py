@@ -65,6 +65,10 @@ def history_notes(results, mode):
     if mode != "real" or not os.path.exists(RESULTS_CSV): return []
     with open(RESULTS_CSV, encoding="utf-8-sig") as f:
         rows = [r for r in csv.DictReader(f) if r["mode"] == "real"]
+    # ניסיון חוזר נשמר כשורה נוספת – לוקחים רק את התוצאה האחרונה של כל קבוצה בכל ריצה
+    last = {}
+    for r in rows: last[(r["run"], r["group_id"])] = r
+    rows = list(last.values())
     notes = []
     for r in results:
         last = [x["status"] for x in rows if x["group_id"] == r["id"]][-3:]

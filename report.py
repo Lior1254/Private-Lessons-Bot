@@ -111,7 +111,29 @@ def run_stats(mode):
                     if m == "real" and datetime.strptime(t, "%Y-%m-%d %H:%M").timestamp() >= week_ago)
     return number, last_week
 
-def build_report(results, started, mode, extra_notes=()):
+def save_survival(survival, path):
+    """היסטוריה: האם הפוסט הקודם בכל קבוצה נשאר או נמחק."""
+    if not survival: return
+    new = not os.path.exists(path)
+    with open(path, "a", newline="", encoding="utf-8-sig") as f:
+        w = csv.writer(f)
+        if new: w.writerow(["checked", "group_id", "group_name", "posted_on", "kept"])
+        for x in survival:
+            w.writerow([datetime.now().strftime("%Y-%m-%d %H:%M"), x["id"], x["name"], x["since"], int(x["kept"])])
+
+def removed_streak_notes(survival, path):
+    """קבוצה שמוחקת את הפוסטים 3 פעמים ברצף."""
+    if not os.path.exists(path): return []
+    with open(path, encoding="utf-8-sig") as f:
+        rows = list(csv.DictReader(f))
+    notes = []
+    for x in survival:
+        last = [r["kept"] for r in rows if r["group_id"] == x["id"]][-3:]
+        if len(last) == 3 and all(k == "0" for k in last):
+            notes.append(f"🗑️ **{x['name']}** removed your post 3 times in a row – the admin probably deletes ads, consider disabling it")
+    return notes
+
+def build_report(results, started, mode, extra_notes=(), survival=()):
     counts = {k: sum(1 for r in results if r["status"] == k) for k in ICONS}
     ok = counts["published"] + counts["pending"]
     minutes = (datetime.now() - started).total_seconds() / 60
@@ -131,7 +153,13 @@ def build_report(results, started, mode, extra_notes=()):
         if r["status"] in ("failed", "waiting") and r.get("reason"): line += f" — {r['reason']}"
         if r.get("attempts", 1) > 1: line += " (2nd try)"
         lines.append(line)
-    notes = list(extra_notes) + history_notes(results, mode)
+    if survival:
+        kept = [x for x in survival if x["kept"]]
+        gone = [x for x in survival if not x["kept"]]
+        lines += ["", f"**Previous posts**  ·  👍 still there: **{len(kept)}**  ·  🗑️ removed: **{len(gone)}**"]
+        lines += [f"🗑️ {x['name']} (posted {x['since'][8:10]}/{x['since'][5:7]})" for x in gone]
+    notes = list(extra_notes) + history_notes(results, mode) + \
+            (removed_streak_notes(survival, "logs/survival.csv") if survival else [])
     if notes:
         lines += ["", "**Notes**"] + notes
     return "\n".join(lines)

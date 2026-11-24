@@ -350,6 +350,17 @@ def chrome_dead(e):
                                   "no such window", "target window already closed",
                                   "max retries exceeded", "connection refused", "chrome not reachable"))
 
+LAST_POST_FILE = "logs/last_post.json"
+SURVIVAL_CSV = "logs/survival.csv"
+
+def load_json(path):
+    try:
+        with open(path, "r", encoding="utf-8") as f: return json.load(f)
+    except Exception: return {}
+
+def save_json(path, data):
+    with open(path, "w", encoding="utf-8") as f: json.dump(data, f, ensure_ascii=False, indent=1)
+
 def load_pending():
     try:
         with open(PENDING_FILE, "r", encoding="utf-8") as f: return json.load(f)
@@ -407,6 +418,9 @@ def run_post():
     results = []
     run_id = started.strftime("%Y%m%d_%H%M%S")
     pending = load_pending() if run_mode == "real" else {}
+    last_posts = load_json(LAST_POST_FILE) if run_mode == "real" else {}
+    survival = []      # האם הפוסט הקודם בכל קבוצה עדיין שם
+    measured = {}      # ספירה אחרי פרסום, לכל קבוצה
     global CHROME_DIED
     CHROME_DIED = False
     keep_awake(True)
@@ -431,6 +445,7 @@ def run_post():
                 return "failed", reason
             time.sleep(5)
             after = report.content_counts(driver, gid, snippet)
+            measured[gid] = after
             logging.info(f"אימות '{group['name']}': לפני {before} אחרי {after}")
             return report.decide_status(before, after), ""
 
@@ -454,11 +469,28 @@ def run_post():
             pending.pop(group["id"]); save_pending(pending)   # אושר או נדחה – אפשר לפרסם
             return False
 
+        def check_previous(group):
+            """הפוסט הקודם שפרסמנו בקבוצה (✅) – עדיין שם, או שנמחק?"""
+            rec = last_posts.get(group["id"])
+            if not rec: return
+            try:
+                with open(os.path.join("posts/texts", rec["text"]), encoding="utf-8") as f:
+                    snippet = report.snippet_of(f.read())
+                n = report._count_on(driver, f"https://www.facebook.com/groups/{group['id']}/my_posted_content", snippet)
+            except Exception as e:
+                if chrome_dead(e): raise ChromeDied(str(e).split("\n")[0][:200])
+                return
+            if n < 0: return
+            kept = n >= rec["posted"]
+            survival.append({"id": group["id"], "name": group["name"], "kept": kept, "since": rec["time"][:10]})
+            logging.info(f"פוסט קודם ב-'{group['name']}' ({rec['time'][:10]}): {'עדיין שם' if kept else 'נמחק'} ({n}/{rec['posted']})")
+
         for i, group in enumerate(groups):
             message, text_file = texts[i]
             remaining = total - i - 1
             print(f"  [{i+1}/{total}] {group['name']}...", end=" ", flush=True)
             try:
+                if run_mode == "real": check_previous(group)
                 if still_waiting(group):
                     since = pending[group["id"]]["since"][:10]
                     results.append({"id": group["id"], "name": group["name"], "text": "",
@@ -478,6 +510,10 @@ def run_post():
                     save_pending(pending)
                 elif status == "published":
                     pending.pop(group["id"], None); save_pending(pending)
+                if status == "published" and group["id"] in measured:
+                    last_posts[group["id"]] = {"text": text_file, "posted": measured[group["id"]]["posted"],
+                                               "time": datetime.now().isoformat(timespec="seconds")}
+                    save_json(LAST_POST_FILE, last_posts)
             results.append({"id": group["id"], "name": group["name"], "text": text_file,
                             "status": status, "reason": reason, "attempts": 1,
                             "_message": message})
@@ -510,7 +546,8 @@ def run_post():
                     state[r["id"]] = datetime.now().isoformat(timespec="seconds")
                     save_state(state)
 
-        text = report.build_report(results, started, run_mode, notes)
+        report.save_survival(survival, SURVIVAL_CSV)
+        text = report.build_report(results, started, run_mode, notes, survival)
         print("\n" + text)
         report.send_discord(text)
         return results
@@ -525,7 +562,8 @@ def run_post():
                 f"Stopped – no retry. The PC was left awake.\n"
                 f"Not posted: {', '.join(not_done) if not_done else '-'}\n"
                 f"Error: `{str(e)[:150]}`")
-        text = report.build_report(results, started, run_mode, [note]) if results else \
+        report.save_survival(survival, SURVIVAL_CSV)
+        text = report.build_report(results, started, run_mode, [note], survival) if results else \
                f"🤖 **Run** · {started:%a %d/%m/%Y · %H:%M}\n" + note
         print("\n" + text)
         report.send_discord(text)

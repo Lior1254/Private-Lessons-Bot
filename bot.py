@@ -336,6 +336,28 @@ def post_to_group(driver, group_id, message, image_path, title=""):
     return False
 
 
+PENDING_FILE = "logs/pending.json"
+PENDING_MAX_DAYS = 7      # פוסט שממתין לאישור יותר משבוע – מפרסמים שוב
+CHROME_DIED = False       # scheduled_run בודק את זה: אם Chrome נפל לא מרדימים את המחשב
+
+class ChromeDied(Exception):
+    pass
+
+def chrome_dead(e):
+    """שגיאות שאומרות שהחיבור ל-Chrome נעלם (המחשב נרדם / Chrome קרס)."""
+    msg = str(e).lower()
+    return any(k in msg for k in ("invalid session id", "not connected to devtools", "disconnected",
+                                  "no such window", "target window already closed",
+                                  "max retries exceeded", "connection refused", "chrome not reachable"))
+
+def load_pending():
+    try:
+        with open(PENDING_FILE, "r", encoding="utf-8") as f: return json.load(f)
+    except Exception: return {}
+
+def save_pending(p):
+    with open(PENDING_FILE, "w", encoding="utf-8") as f: json.dump(p, f, ensure_ascii=False, indent=1)
+
 def run_post():
     config = load_config()
     now_str = datetime.now().strftime('%d/%m/%Y %H:%M')
@@ -384,6 +406,9 @@ def run_post():
     run_mode = "demo" if os.environ.get("BOT_DEMO") else "real"
     results = []
     run_id = started.strftime("%Y%m%d_%H%M%S")
+    pending = load_pending() if run_mode == "real" else {}
+    global CHROME_DIED
+    CHROME_DIED = False
     keep_awake(True)
     driver = create_driver()
     try:
@@ -398,6 +423,7 @@ def run_post():
                 ok = post_to_group(driver, gid, message, image_path, title)
                 reason = LAST_REASON
             except Exception as e:
+                if chrome_dead(e): raise ChromeDied(str(e).split("\n")[0][:200])
                 ok, reason = False, f"Error: {str(e)[:80]}"
             if not ok:
                 if not is_logged_in(driver):
@@ -408,11 +434,50 @@ def run_post():
             logging.info(f"אימות '{group['name']}': לפני {before} אחרי {after}")
             return report.decide_status(before, after), ""
 
+        def still_waiting(group):
+            """יש פוסט קודם שעדיין ממתין לאישור, ועוד לא עבר שבוע? אז לא שולחים עוד אחד."""
+            p = pending.get(group["id"])
+            if not p: return False
+            days = (datetime.now() - datetime.fromisoformat(p["since"])).total_seconds() / 86400
+            if days >= PENDING_MAX_DAYS:
+                pending.pop(group["id"]); save_pending(pending)
+                return False
+            try:
+                with open(os.path.join("posts/texts", p["text"]), encoding="utf-8") as f:
+                    snippet = report.snippet_of(f.read())
+                n = report._count_on(driver, f"https://www.facebook.com/groups/{group['id']}/my_pending_content", snippet)
+            except Exception as e:
+                if chrome_dead(e): raise ChromeDied(str(e).split("\n")[0][:200])
+                n = 0
+            if n > 0:
+                return True
+            pending.pop(group["id"]); save_pending(pending)   # אושר או נדחה – אפשר לפרסם
+            return False
+
         for i, group in enumerate(groups):
             message, text_file = texts[i]
             remaining = total - i - 1
             print(f"  [{i+1}/{total}] {group['name']}...", end=" ", flush=True)
-            status, reason = attempt(group, message, text_file)
+            try:
+                if still_waiting(group):
+                    since = pending[group["id"]]["since"][:10]
+                    results.append({"id": group["id"], "name": group["name"], "text": "",
+                                    "status": "waiting", "reason": f"post from {since} still waiting", "attempts": 1})
+                    report.save_results([results[-1]], run_id, run_mode)
+                    print(f"⏸ עדיין ממתין לאישור מ-{since} – דילוג")
+                    continue
+                status, reason = attempt(group, message, text_file)
+            except ChromeDied: raise
+            except RuntimeError: raise
+            except Exception as e:
+                if chrome_dead(e): raise ChromeDied(str(e).split("\n")[0][:200])
+                raise
+            if run_mode == "real":
+                if status == "pending":
+                    pending[group["id"]] = {"since": datetime.now().isoformat(timespec="seconds"), "text": text_file}
+                    save_pending(pending)
+                elif status == "published":
+                    pending.pop(group["id"], None); save_pending(pending)
             results.append({"id": group["id"], "name": group["name"], "text": text_file,
                             "status": status, "reason": reason, "attempts": 1,
                             "_message": message})
@@ -446,6 +511,22 @@ def run_post():
                     save_state(state)
 
         text = report.build_report(results, started, run_mode, notes)
+        print("\n" + text)
+        report.send_discord(text)
+        return results
+    except ChromeDied as e:
+        # Chrome נעלם באמצע (המחשב נרדם / Chrome קרס): עוצרים, מדווחים, ולא ממשיכים מחר בשעה אקראית
+        CHROME_DIED = True
+        done = {r["id"] for r in results}
+        not_done = [g["name"] for g in groups if g["id"] not in done]
+        logging.info(f"Chrome נפל באמצע הריצה: {e}")
+        note = (f"💥 **Chrome closed in the middle of the run** at {datetime.now():%H:%M} "
+                f"(after {len(results)}/{len(groups)} groups). Probably the PC went to sleep or Chrome crashed.\n"
+                f"Stopped – no retry. The PC was left awake.\n"
+                f"Not posted: {', '.join(not_done) if not_done else '-'}\n"
+                f"Error: `{str(e)[:150]}`")
+        text = report.build_report(results, started, run_mode, [note]) if results else \
+               f"🤖 **Run** · {started:%a %d/%m/%Y · %H:%M}\n" + note
         print("\n" + text)
         report.send_discord(text)
         return results

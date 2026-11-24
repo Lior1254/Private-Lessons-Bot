@@ -6,8 +6,9 @@ import os, re, csv, json, time, logging, urllib.request
 from datetime import datetime
 
 RESULTS_CSV = "logs/results.csv"
-ICONS = {"published": "✅", "pending": "⏳", "unverified": "⚠️", "failed": "❌"}
-NAMES = {"published": "Published", "pending": "Pending approval", "unverified": "Unverified", "failed": "Failed"}
+ICONS = {"published": "✅", "pending": "⏳", "waiting": "⏸", "unverified": "⚠️", "failed": "❌"}
+NAMES = {"published": "Published", "pending": "Pending approval", "waiting": "Skipped – last post still waiting",
+         "unverified": "Unverified", "failed": "Failed"}
 
 # ---------- בדיקה שהפוסט באמת עלה ----------
 def snippet_of(message, length=22):
@@ -122,12 +123,12 @@ def build_report(results, started, mode, extra_notes=()):
     lines = [title,
              f"**{ok}/{len(results)} posted**  ·  ⏱ {minutes:.0f} min  ·  📅 {last_week} real run{'' if last_week == 1 else 's'} in the last 7 days",
              ""]
-    lines += [f"{ICONS[k]} {NAMES[k]}: **{counts[k]}**" for k in ICONS]
+    lines += [f"{ICONS[k]} {NAMES[k]}: **{counts[k]}**" for k in ICONS if k != "waiting" or counts[k]]
     lines += ["", "**Groups**"]
-    order = {"failed": 0, "unverified": 1, "pending": 2, "published": 3}
+    order = {"failed": 0, "unverified": 1, "pending": 2, "waiting": 3, "published": 4}
     for r in sorted(results, key=lambda r: order[r["status"]]):
         line = f"{ICONS[r['status']]} {r['name']}"
-        if r["status"] == "failed" and r.get("reason"): line += f" — {r['reason']}"
+        if r["status"] in ("failed", "waiting") and r.get("reason"): line += f" — {r['reason']}"
         if r.get("attempts", 1) > 1: line += " (2nd try)"
         lines.append(line)
     notes = list(extra_notes) + history_notes(results, mode)

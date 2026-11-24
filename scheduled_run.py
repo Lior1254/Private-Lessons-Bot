@@ -101,6 +101,11 @@ def main():
         import report
         report.ping_healthcheck()   # "הבוט חי" – רק אם הוגדר HEALTHCHECK_URL ב-.env
 
+    import bot
+    if bot.CHROME_DIED:
+        log.info("Chrome נפל באמצע הריצה – לא מרדים את המחשב")
+        woke_for_us = False
+
     if woke_for_us and sys.platform == "win32":
         idle = idle_seconds()
         if idle > (90 if TEST else IDLE_AT_END_SEC):

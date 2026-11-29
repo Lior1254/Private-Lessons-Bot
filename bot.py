@@ -193,12 +193,31 @@ def ensure_logged_in(driver):
     if not os.environ.get("BOT_SHOW"):
         driver.set_window_position(-32000, -32000)
 
+JOIN_TEXTS = ["הצטרפות לקבוצה", "הצטרף לקבוצה", "הצטרפות", "Join group", "Join Group"]
+PENDING_JOIN_TEXTS = ["ביטול הבקשה", "ביטול בקשה", "Cancel request", "Cancel Request"]
+
+def membership(driver):
+    """member / requested (ממתין לאישור הצטרפות) / not_member – לפי הכפתורים בראש הקבוצה."""
+    try:
+        texts = driver.execute_script(
+            "return [...document.querySelectorAll('div[role=button], a[role=button]')].slice(0,60)"
+            ".map(b => (b.innerText||'').trim()).filter(t => t && t.length < 40)")
+    except Exception:
+        return "member"
+    if any(t in PENDING_JOIN_TEXTS for t in texts): return "requested"
+    if any(t in JOIN_TEXTS for t in texts): return "not_member"
+    return "member"
+
 # ========== פרסום – כתיבה דרך מקלדת ==========
 def post_to_group(driver, group_id, message, image_path, title=""):
     global LAST_REASON
     LAST_REASON = ""
     driver.get(f"https://www.facebook.com/groups/{group_id}")
     time.sleep(1.5)
+
+    if membership(driver) != "member":
+        LAST_REASON = "NOT_MEMBER"
+        return False
 
     button_clicked = False
     for xpath in [
@@ -399,7 +418,7 @@ def run_post():
         last = state.get(g["id"])
         if last and not config.get("test_mode"):
             hours = (datetime.now() - datetime.fromisoformat(last)).total_seconds() / 3600
-            if hours < min_hours:
+            if hours < max(min_hours, g.get("every_days", 1) * 24 - 4):
                 print(f"  דילוג על '{g['name']}' – פורסם לפני {hours:.0f} שעות")
                 continue
         groups.append(g)
@@ -439,6 +458,8 @@ def run_post():
             except Exception as e:
                 if chrome_dead(e): raise ChromeDied(str(e).split("\n")[0][:200])
                 ok, reason = False, f"Error: {str(e)[:80]}"
+            if not ok and reason == "NOT_MEMBER":
+                return "notmember", ""
             if not ok:
                 if not is_logged_in(driver):
                     raise RuntimeError("Facebook logged you out – run test_live.bat and log in again")
@@ -523,7 +544,7 @@ def run_post():
             if status != "failed" and run_mode == "real":
                 state[group["id"]] = datetime.now().isoformat(timespec="seconds")
                 save_state(state)
-            if remaining > 0:
+            if remaining > 0 and status != "notmember":
                 wait = random.uniform(min_gap, max_gap) * 60
                 print(f"    ממתין {wait/60:.1f} דקות...")
                 time.sleep(wait)

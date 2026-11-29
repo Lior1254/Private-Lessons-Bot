@@ -4,7 +4,7 @@
 # הרצה ידנית: python bot.py   (או run_once.bat / test_live.bat)
 # הרצה אוטומטית: scheduled_run.py דרך מתזמן המשימות של Windows
 # ===================================================
-import os, json, random, logging, time
+import os, re, json, random, logging, time
 import pyperclip, ctypes, sys
 from selenium.webdriver.common.keys import Keys
 from datetime import datetime, time as dtime
@@ -192,6 +192,12 @@ def ensure_logged_in(driver):
     save_cookies(driver)
     if not os.environ.get("BOT_SHOW"):
         driver.set_window_position(-32000, -32000)
+
+def strip_links(text):
+    """לקבוצות שאוסרות קישורים חיצוניים: wa.me/972... (050-...) → רק מספר הטלפון."""
+    text = re.sub(r"wa\.me/\d+\s*\((0[\d-]+)\)", r"\1", text)
+    text = re.sub(r"https?://\S+|\bwa\.me/\S+", "", text)
+    return text
 
 JOIN_TEXTS = ["הצטרפות לקבוצה", "הצטרף לקבוצה", "הצטרפות", "Join group", "Join Group"]
 PENDING_JOIN_TEXTS = ["ביטול הבקשה", "ביטול בקשה", "Cancel request", "Cancel Request"]
@@ -508,6 +514,8 @@ def run_post():
 
         for i, group in enumerate(groups):
             message, text_file = texts[i]
+            if group.get("no_links"):
+                message = strip_links(message)
             remaining = total - i - 1
             print(f"  [{i+1}/{total}] {group['name']}...", end=" ", flush=True)
             try:

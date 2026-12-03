@@ -189,6 +189,9 @@ def ensure_logged_in(driver):
     driver.get("https://www.facebook.com")
     print("\n  [!] התחבר ידנית בחלון שנפתח ולחץ Enter")
     input("  Enter: ")
+    while not is_logged_in(driver):   # לא שומרים חיבור ריק אם לחצו Enter מוקדם מדי
+        print("  [!] עדיין לא מחובר לפייסבוק – סיים להתחבר ב-Chrome ולחץ Enter שוב")
+        input("  Enter: ")
     save_cookies(driver)
     if not os.environ.get("BOT_SHOW"):
         driver.set_window_position(-32000, -32000)

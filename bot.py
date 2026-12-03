@@ -600,6 +600,9 @@ def run_post():
     except KeyboardInterrupt: raise
     finally:
         keep_awake(False)
+        try:   # מרעננים את ה-cookies בכל ריצה, כדי שההתחברות לפייסבוק לא תפוג
+            if is_logged_in(driver): save_cookies(driver)
+        except Exception: pass
         try:
             time.sleep(2)
             driver.quit()

@@ -173,6 +173,58 @@ def load_cookies(driver):
     time.sleep(2)
     return True
 
+class LoggedOut(RuntimeError):
+    """פייסבוק לא מכיר את החיבור השמור. הטקסט = למה (באנגלית, נשלח ל-Discord)."""
+
+def logged_out_error(driver):
+    """בודק למה החיבור לפייסבוק לא עובד ומחזיר LoggedOut עם הסבר ברור."""
+    url = ""
+    try: url = driver.current_url
+    except Exception: pass
+    debug_snapshot(driver, "logged_out")
+    now = datetime.now()
+    if not os.path.exists(COOKIES_FILE):
+        return LoggedOut("There is no saved Facebook login (fb_cookies.json is missing).")
+    saved = datetime.fromtimestamp(os.path.getmtime(COOKIES_FILE))
+    age = f"saved on {saved:%d/%m/%Y}, {(now - saved).days} days ago"
+    expires = None
+    try:
+        with open(COOKIES_FILE) as f:
+            exp = [c["expiry"] for c in json.load(f) if c.get("name") in ("c_user", "xs") and c.get("expiry")]
+        if exp: expires = datetime.fromtimestamp(min(exp))
+    except Exception: pass
+    if "checkpoint" in url or "two_step" in url or "two_factor" in url:
+        return LoggedOut(f"Facebook is asking for a security check (it wants to confirm it's you). Login {age}.")
+    if expires and expires < now:
+        return LoggedOut(f"The saved login expired on {expires:%d/%m/%Y} (login {age}).")
+    return LoggedOut(f"Facebook cancelled the saved login before its expiry date"
+                     f"{f' ({expires:%d/%m/%Y})' if expires else ''}. Login {age}. "
+                     f"Usual causes: Facebook ends sessions that look unused, a password change, "
+                     f"or 'Log out of all devices'.")
+
+def explain_error(e):
+    """שגיאה → (מה קרה, למה, איך מתקנים) – להודעת Discord."""
+    msg = str(e).split("\n")[0][:250]
+    low = f"{type(e).__name__} {e}".lower()
+    login_fix = ("Double-click **test_live.bat**, log in to Facebook in Chrome, "
+                 "then press Enter in the black window.")
+    if isinstance(e, LoggedOut):
+        return "🔑 Facebook login is not valid", msg, login_fix
+    if isinstance(e, EOFError):
+        return ("⌨️ The bot needed a Facebook login, but nobody could type",
+                "The saved login didn't work, and the bot was started without a window "
+                "to press Enter in (for example from Claude Code).", login_fix)
+    if "session not created" in low or "only supports chrome version" in low or "cannot find chrome" in low:
+        return ("🌐 Chrome could not start", f"`{msg}`",
+                "Update Chrome (open chrome://settings/help), restart the PC, then run **test_live.bat**.")
+    if any(k in low for k in ("err_internet_disconnected", "err_name_not_resolved", "max retries exceeded",
+                              "getaddrinfo", "connectionerror", "err_connection")):
+        return ("📡 No internet", f"`{msg}`",
+                "Check the PC's Wi-Fi or cable. The next scheduled run tries again, or double-click **run_now.bat**.")
+    return (f"❓ Unexpected error ({type(e).__name__})", f"`{msg}`",
+            "Look at logs/history.log and the newest logs/fail_*.png. "
+            "If it happens again, show the error to Claude.")
+
 def is_logged_in(driver):
     """מחובר לפייסבוק רק אם יש cookie בשם c_user (הכתובת לבד לא מספיקה)."""
     try: return driver.get_cookie("c_user") is not None and "login" not in driver.current_url
@@ -183,7 +235,7 @@ def ensure_logged_in(driver):
         return
     if os.environ.get("BOT_SCHEDULED"):
         # ריצה אוטומטית – אין מי שיתחבר, לא מחכים לנצח
-        raise RuntimeError("Facebook logged you out – run test_live.bat and log in again")
+        raise logged_out_error(driver)
     driver.set_window_position(0, 0)   # מחזירים את החלון למסך כדי שתוכל להתחבר
     driver.maximize_window()
     driver.get("https://www.facebook.com")
@@ -471,7 +523,7 @@ def run_post():
                 return "notmember", ""
             if not ok:
                 if not is_logged_in(driver):
-                    raise RuntimeError("Facebook logged you out – run test_live.bat and log in again")
+                    raise logged_out_error(driver)
                 return "failed", reason
             time.sleep(5)
             after = report.content_counts(driver, gid, snippet)
@@ -619,11 +671,17 @@ def run_post_safe():
         except Exception as e:
             print(f"  [!] ניסיון {attempt}/2 נכשל: {e}")
             logging.info(f"הריצה נכשלה ({attempt}/2): {e}")
-            if attempt < 2: time.sleep(60)
+            # בעיית התחברות לא תיפתר מעצמה תוך דקה – לא מנסים שוב
+            if attempt < 2 and not isinstance(e, (LoggedOut, EOFError)):
+                time.sleep(60)
             else:
+                what, why, fix = explain_error(e)
                 report.send_discord(f"❌ **Run {datetime.now():%a %d/%m/%Y · %H:%M} stopped**\n"
-                                    f"Reason: {str(e)[:300]}\n"
+                                    f"**What happened:** {what}\n"
+                                    f"**Why:** {why}\n"
+                                    f"**How to fix:** {fix}\n"
                                     f"Groups posted before the stop are saved in logs/results.csv.")
+                return
 
 def is_todays_slot(slot_index, slots_count):
     """פוסט אחד ביום – כל יום משתמשים בשעה אחרת מהרשימה (מתחלף)."""

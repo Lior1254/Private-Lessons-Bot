@@ -119,7 +119,8 @@ Chrome נפתח על המסך – מתחברים לפייסבוק ולוחצים
 ## 🛠️ תקלות נפוצות
 | מה רואים | מה לעשות |
 |---|---|
-| Discord: `Facebook logged you out` | להריץ `test_live.bat` ולהתחבר מחדש |
+| Discord: `❌ Run ... stopped` | ההודעה כוללת **What happened / Why / How to fix** – לעשות מה שכתוב ב-How to fix |
+| Discord: `🔑 Facebook login is not valid` | להריץ `test_live.bat` ולהתחבר מחדש. ב-Why כתוב אם זו בדיקת אבטחה, תוקף שפג, או שפייסבוק ביטל את החיבור |
 | Discord: `"Write post" button not found` | פייסבוק שינה כפתור. בצילום `logs/fail_*.png` רואים מה היה בדף. מוסיפים XPath ב-`post_to_group()` (ב-`bot.py`) |
 | הכל ⚠️ Unverified אבל הפוסטים בקבוצה | דפי "התוכן שלי" השתנו. לבדוק את הכתובות ב-`report.content_counts()` |
 | לא הגיעה הודעה בכלל | המחשב לא התעורר (כבוי / נייד בלי חשמל) או ש-`DISCORD_WEBHOOK` חסר ב-`.env`. לבדוק `logs/scheduled.log` |

@@ -57,6 +57,16 @@ def get_texts_for_groups(n):
             result.append((f.read().strip(), name))
     return result
 
+def avoid_repeats(groups, texts, last_posts):
+    """שאף קבוצה לא תקבל את אותו טקסט כמו בפוסט הקודם שלה – מחליפים טקסט עם קבוצה אחרת."""
+    last = lambda g: (last_posts.get(g["id"]) or {}).get("text")
+    for i, g in enumerate(groups):
+        if texts[i][1] != last(g): continue
+        for j, other in enumerate(groups):
+            if j != i and texts[j][1] != last(g) and texts[i][1] != last(other):
+                texts[i], texts[j] = texts[j], texts[i]
+                break
+
 STATE_FILE = "logs/last_posted.json"
 
 def load_state():
@@ -499,6 +509,7 @@ def run_post():
     run_id = started.strftime("%Y%m%d_%H%M%S")
     pending = load_pending() if run_mode == "real" else {}
     last_posts = load_json(LAST_POST_FILE) if run_mode == "real" else {}
+    avoid_repeats(groups, texts, last_posts)
     survival = []      # האם הפוסט הקודם בכל קבוצה עדיין שם
     measured = {}      # ספירה אחרי פרסום, לכל קבוצה
     global CHROME_DIED

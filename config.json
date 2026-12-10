@@ -5,6 +5,7 @@
   "_schedule_note": "פוסט אחד ביום. כל יום הבוט בוחר שעה אחרת מהרשימה (מתחלף יום-יום).",
   "schedule": {
     "times": ["16:30", "20:30"],
+    "friday_time": "12:30",
     "min_minutes_between_groups": 2,
     "max_minutes_between_groups": 6,
     "min_hours_between_posts_same_group": 20
@@ -40,5 +41,5 @@
   ],
 
   "post_hours": { "start": 8, "end": 23 },
-  "shabbat": { "friday_cutoff": "18:30", "saturday_end": "19:40" }
+  "shabbat": { "friday_cutoff": "15:00", "saturday_end": "19:40" }
 }

@@ -1,5 +1,5 @@
 # Creates the Windows scheduled task for the Facebook bot.
-# Wakes the PC from sleep at 16:30 (Sun-Fri) and 20:30 (Sun-Thu + Saturday night).
+# Wakes the PC from sleep at 16:30 (Sun-Thu), 12:30 (Fri, before Shabbat) and 20:30 (Sun-Thu + Saturday night).
 $ErrorActionPreference = "Stop"
 $root = Split-Path $PSScriptRoot -Parent   # the project folder (this file lives in scripts\)
 $taskName = "FacebookLessonsBot"
@@ -10,7 +10,8 @@ if (-not (Test-Path $py)) { $py = (Get-Command pythonw.exe -ErrorAction Stop).So
 Write-Host "Using: $py"
 
 $triggers = @(
-  (New-ScheduledTaskTrigger -Weekly -DaysOfWeek Sunday,Monday,Tuesday,Wednesday,Thursday,Friday -At "16:30"),
+  (New-ScheduledTaskTrigger -Weekly -DaysOfWeek Sunday,Monday,Tuesday,Wednesday,Thursday -At "16:30"),
+  (New-ScheduledTaskTrigger -Weekly -DaysOfWeek Friday -At "12:30"),
   (New-ScheduledTaskTrigger -Weekly -DaysOfWeek Sunday,Monday,Tuesday,Wednesday,Thursday,Saturday -At "20:30")
 )
 # Store the times WITHOUT a time zone, so 16:30 stays 16:30 after the summer/winter clock change

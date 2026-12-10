@@ -70,11 +70,13 @@ def ran_today():
     except FileNotFoundError:
         return False
 
-def should_post(times):
+def should_post(times, friday_time="12:30"):
     """מפרסמים אם השעה של היום כבר הגיעה ועוד לא הייתה ריצה היום.
-    ככה ריצה שהתפספסה (מחשב כבוי) מתבצעת ברגע שהמחשב נדלק."""
+    ככה ריצה שהתפספסה (מחשב כבוי) מתבצעת ברגע שהמחשב נדלק.
+    ביום שישי – תמיד מוקדם (friday_time), לפני כניסת שבת."""
     now = datetime.now()
-    h, m = map(int, times[now.date().toordinal() % len(times)].split(":"))
+    slot = friday_time if now.weekday() == 4 else times[now.date().toordinal() % len(times)]
+    h, m = map(int, slot.split(":"))
     # עד 75 דק' לפני השעה עדיין נחשב "השעה של היום" (למשל אם Windows הזיז את השעה בשינוי שעון חורף/קיץ)
     return now.hour * 60 + now.minute >= h * 60 + m - 75 and not ran_today()
 
@@ -87,7 +89,7 @@ def main():
     log.info(f"התחלה {'[בדיקת שינה] ' if TEST else ''}| שעה {times[slot]} | מחשב היה ריק: {woke_for_us}")
 
     NOW = "--now" in sys.argv   # run_now.bat: לפרסם עכשיו בלי לחכות לשעה
-    if TEST or (NOW and not ran_today()) or should_post(times):
+    if TEST or (NOW and not ran_today()) or should_post(times, config.get("schedule", {}).get("friday_time", "12:30")):
         if not wait_for_internet():
             log.info("אין אינטרנט גם אחרי 3 דקות – מנסה בכל זאת")
         try:

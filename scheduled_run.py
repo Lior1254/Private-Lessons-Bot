@@ -75,7 +75,8 @@ def should_post(times):
     ככה ריצה שהתפספסה (מחשב כבוי) מתבצעת ברגע שהמחשב נדלק."""
     now = datetime.now()
     h, m = map(int, times[now.date().toordinal() % len(times)].split(":"))
-    return now.hour * 60 + now.minute >= h * 60 + m - 5 and not ran_today()
+    # עד 75 דק' לפני השעה עדיין נחשב "השעה של היום" (למשל אם Windows הזיז את השעה בשינוי שעון חורף/קיץ)
+    return now.hour * 60 + now.minute >= h * 60 + m - 75 and not ran_today()
 
 def main():
     config = load_config()

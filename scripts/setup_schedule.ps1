@@ -13,6 +13,8 @@ $triggers = @(
   (New-ScheduledTaskTrigger -Weekly -DaysOfWeek Sunday,Monday,Tuesday,Wednesday,Thursday,Friday -At "16:30"),
   (New-ScheduledTaskTrigger -Weekly -DaysOfWeek Sunday,Monday,Tuesday,Wednesday,Thursday,Saturday -At "20:30")
 )
+# Store the times WITHOUT a time zone, so 16:30 stays 16:30 after the summer/winter clock change
+foreach ($t in $triggers) { $t.StartBoundary = ([datetime]$t.StartBoundary).ToString("yyyy-MM-dd'T'HH:mm:ss") }
 $action = New-ScheduledTaskAction -Execute $py -Argument "`"$script`"" -WorkingDirectory $root
 $settings = New-ScheduledTaskSettingsSet -WakeToRun -StartWhenAvailable -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries `
   -ExecutionTimeLimit (New-TimeSpan -Hours 2) -MultipleInstances IgnoreNew

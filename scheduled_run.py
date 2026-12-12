@@ -70,6 +70,18 @@ def ran_today():
     except FileNotFoundError:
         return False
 
+def today_summary():
+    """סיכום קצר של הריצה של היום, נשלח עם האות ל-healthchecks.io."""
+    import csv, collections
+    today = datetime.now().strftime("%Y-%m-%d")
+    try:
+        with open("logs/results.csv", encoding="utf-8-sig") as f:
+            c = collections.Counter(r["status"] for r in csv.DictReader(f)
+                                    if r["mode"] == "real" and r["time"].startswith(today))
+        return f"{datetime.now():%d/%m %H:%M} | " + " · ".join(f"{k} {v}" for k, v in c.most_common())
+    except Exception as e:
+        return f"summary failed: {e}"
+
 def should_post(times, friday_time="12:30"):
     """מפרסמים אם השעה של היום כבר הגיעה ועוד לא הייתה ריצה היום.
     ככה ריצה שהתפספסה (מחשב כבוי) מתבצעת ברגע שהמחשב נדלק.
@@ -88,6 +100,13 @@ def main():
     slot = current_slot_index(times)
     log.info(f"התחלה {'[בדיקת שינה] ' if TEST else ''}| שעה {times[slot]} | מחשב היה ריק: {woke_for_us}")
 
+    if not TEST:   # היו ימים בלי פוסט? בודקים ביומן של Windows למה ושולחים הסבר ל-Discord (פעם אחת)
+        try:
+            import missed, report
+            missed.check_and_report(config, report.send_discord)
+        except Exception as e:
+            log.info(f"בדיקת ריצות שהתפספסו נכשלה: {e}")
+
     NOW = "--now" in sys.argv   # run_now.bat: לפרסם עכשיו בלי לחכות לשעה
     if TEST or (NOW and not ran_today()) or should_post(times, config.get("schedule", {}).get("friday_time", "12:30")):
         if not wait_for_internet():
@@ -100,9 +119,11 @@ def main():
     else:
         log.info("כבר פורסם היום / עוד לא הגיעה השעה של היום – לא מפרסם")
 
-    if not TEST:
+    if not TEST and ran_today():
+        # "פרסמתי היום" ל-healthchecks.io (רק אם הוגדר HEALTHCHECK_URL ב-.env).
+        # אם האות לא מגיע בזמן (מחשב כבוי / לא רץ) – האתר שולח התראה ל-Discord.
         import report
-        report.ping_healthcheck()   # "הבוט חי" – רק אם הוגדר HEALTHCHECK_URL ב-.env
+        report.ping_healthcheck(today_summary())
 
     import bot
     if bot.CHROME_DIED:

@@ -166,10 +166,12 @@ def build_report(results, started, mode, extra_notes=(), survival=()):
     return "\n".join(lines)
 
 # ---------- "הבוט חי" (אופציונלי) ----------
-def ping_healthcheck():
-    """אם יש HEALTHCHECK_URL ב-.env (למשל מ-healthchecks.io) – מודיע לו שהבוט רץ.
-    אם הבוט לא מודיע בזמן (המחשב לא התעורר), השירות שולח התראה ל-Discord."""
+def ping_healthcheck(summary=None):
+    """אם יש HEALTHCHECK_URL ב-.env (למשל מ-healthchecks.io) – מודיע לו שהבוט פרסם היום.
+    אם הבוט לא מודיע בזמן (המחשב לא התעורר), השירות שולח התראה ל-Discord.
+    summary נשמר באתר ליד כל אות – רואים שם היסטוריה של כל הריצות."""
     url = os.environ.get("HEALTHCHECK_URL", "").strip()
     if not url: return
-    try: urllib.request.urlopen(url, timeout=15)
+    data = summary.encode("utf-8") if summary else None
+    try: urllib.request.urlopen(urllib.request.Request(url, data=data, headers={"User-Agent": "LessonsBot/1.0"}), timeout=15)
     except Exception as e: logging.info(f"healthcheck ping נכשל ({e})")

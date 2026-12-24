@@ -108,7 +108,7 @@ def main():
             log.info(f"בדיקת ריצות שהתפספסו נכשלה: {e}")
 
     NOW = "--now" in sys.argv   # run_now.bat: לפרסם עכשיו בלי לחכות לשעה
-    if TEST or (NOW and not ran_today()) or should_post(times, config.get("schedule", {}).get("friday_time", "12:30")):
+    if TEST or NOW or should_post(times, config.get("schedule", {}).get("friday_time", "12:30")):
         if not wait_for_internet():
             log.info("אין אינטרנט גם אחרי 3 דקות – מנסה בכל זאת")
         try:

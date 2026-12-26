@@ -291,6 +291,7 @@ def ensure_logged_in(driver):
 def strip_links(text):
     """לקבוצות שאוסרות קישורים חיצוניים: wa.me/972... (050-...) → רק מספר הטלפון."""
     text = re.sub(r"wa\.me/\d+\s*\((0[\d-]+)\)", r"\1", text)
+    text = re.sub(r"\bwa\.me/972(\d{2})(\d{7})\b", r"0\1-\2", text)   # קישור בלי מספר בסוגריים → מספר
     text = re.sub(r"https?://\S+|\bwa\.me/\S+", "", text)
     return text
 
@@ -495,6 +496,8 @@ def run_post():
 
     if config.get("test_mode"):
         mode = "[TEST]"
+    elif os.environ.get("BOT_DEMO"):
+        mode = "[DEMO]"   # קבוצות הדמו של ליאור – מותר גם בשבת ומחוץ לשעות (ליאור אישר 26/12)
     else:
         if is_shabbat(config):
             print(f"[{now_str}] שבת שלום!"); return

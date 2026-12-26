@@ -33,6 +33,28 @@ From 21/02/2027 there is no new content yet, so the bot stays on the old set unt
 changes every day, so each image gets both 16:30 and 20:30, which keeps the comparison fair.
 Each run's set and image is saved in `logs/content_log.csv`, and the Discord report shows a 🖼 **Post set** line.
 
+## ✍️ How every post text is built (tested on Facebook 26/12/2026)
+Facebook hides the text behind **"עוד"** (See more). On a **phone it shows only ~2 lines**, on a computer ~4.
+So the top 2 lines must do all the work:
+
+| Line | What | Rule |
+|---|---|---|
+| 1 | **Hook** | A problem the reader feels now. **Max ~35 characters** – one line on a phone |
+| 2 | `💬 וואטסאפ: wa.me/972508335788` | **The link only.** Facebook makes it blue – one tap opens WhatsApp. A plain phone number can't be clicked |
+| 3 | `🎁 שיעור ראשון רק 50 ₪ (במקום 100)` | The offer (seen on a computer; on a phone the image shows it big) |
+| then | blank line, 2–3 lines of details, blank line | |
+| end | `📍 place · 💻 Zoom` / `💰 100 ₪ לשעה, בלי התחייבות` / `📞 או בטלפון: 050-8335788` | |
+
+- Groups with `"no_links": true` get the same text, with the link turned into the number automatically (`strip_links()`).
+- **Image:** the number is big in the green bar. "הקש כדי לתייג מיקום" on top of it is shown **only to Lior** (the person who posted), not to others.
+- Use only things that are true (no fake reviews or promises). Lior confirmed on 26/12: 5 units a year ago, Zoom sometimes even the same evening.
+
+## 🧪 Tests and alerts (26/12/2026)
+- 4 test runs on the 2 demo groups (`test_live.bat`), all ✅ published. The final text layout was checked by Lior on the phone: the link shows before "עוד" and opens WhatsApp.
+- Demo groups may post **on Shabbat** (Lior's own groups). Real groups still stop for Shabbat.
+- **"The bot didn't run" alert:** healthchecks.io → Discord + email. Tested on 26/12 15:10 with a `/fail` signal; the real run at 20:30 sets it back to "up".
+- **"Missed runs" report** (`missed.py`): explains from Windows' records why days were missed. Tested 11/12.
+
 ## 📊 Who contacted Lior (leads)
 Goal: know which set, which image and which groups really bring students.
 

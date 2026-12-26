@@ -43,9 +43,27 @@ def is_posting_hours(config):
     now = datetime.now().time()
     return dtime(config["post_hours"]["start"], 0) <= now <= dtime(config["post_hours"]["end"], 0)
 
-def get_texts_for_groups(n):
+def current_content(config, today=None):
+    """איזה סט טקסטים ותמונות מפרסמים היום – לפי content_plan ב-config.json (ראה CONTENT_PLAN.md).
+    כל שלב תקף מתאריך from ועד השלב הבא. תיקיות יחסיות ל-posts/."""
+    today = (today or datetime.now().date()).isoformat()
+    cur = {"name": "old", "texts": "texts", "images": "images"}
+    for p in sorted(config.get("content_plan", []), key=lambda p: p["from"]):
+        if p["from"] <= today: cur = p
+    return cur
+
+def text_path(name):
+    """טקסט מהסט הישן נשמר בשם בלבד (post3.txt), מסטים אחרים עם התיקייה (texts_b/b1.txt)."""
+    return os.path.join("posts", name) if "/" in name else os.path.join("posts/texts", name)
+
+def get_texts_for_groups(n, content=None):
     """מחזיר n טקסטים – כל קבוצה מקבלת טקסט אחר (בלי חזרות עד שנגמרים)."""
-    files = [f for f in os.listdir("posts/texts") if f.endswith(".txt")]
+    content = content or {"texts": "texts"}
+    folder = content["texts"]
+    files = [f if folder == "texts" else f"{folder}/{f}"
+             for f in sorted(os.listdir(os.path.join("posts", folder)))
+             if f.endswith(".txt") and f not in content.get("skip", [])]
+    files += [x for x in content.get("extra", []) if os.path.exists(text_path(x))]
     picked = []
     while len(picked) < n:
         batch = files[:]
@@ -53,7 +71,7 @@ def get_texts_for_groups(n):
         picked.extend(batch)
     result = []
     for name in picked[:n]:
-        with open(os.path.join("posts/texts", name), "r", encoding="utf-8") as f:
+        with open(text_path(name), "r", encoding="utf-8") as f:
             result.append((f.read().strip(), name))
     return result
 
@@ -77,10 +95,22 @@ def load_state():
 def save_state(state):
     with open(STATE_FILE, "w", encoding="utf-8") as f: json.dump(state, f, ensure_ascii=False, indent=1)
 
-def get_image_path():
-    images = [f for f in os.listdir("posts/images")
-              if f.lower().endswith((".jpg", ".jpeg", ".png"))]
-    return os.path.abspath(os.path.join("posts/images", random.choice(images)))
+def get_image_path(content=None, today=None):
+    """תמונה אחת לכל הריצה. כשיש כמה תמונות בתיקייה – מתחלפות כל יומיים (כחול, כחול, מנטה, מנטה...),
+    כך שכל תמונה מקבלת גם את 16:30 וגם את 20:30 (השעה מתחלפת כל יום) ואפשר להשוות ביניהן."""
+    folder = os.path.join("posts", (content or {}).get("images", "images"))
+    images = sorted(f for f in os.listdir(folder) if f.lower().endswith((".jpg", ".jpeg", ".png")))
+    day = (today or datetime.now().date()).toordinal()
+    return os.path.abspath(os.path.join(folder, images[(day // 2) % len(images)]))
+
+CONTENT_LOG = "logs/content_log.csv"
+
+def log_content(run_id, mode, content, image_path):
+    """איזה סט ואיזו תמונה היו בכל ריצה – כדי להשוות מול מי שפנה (logs/leads.csv)."""
+    new = not os.path.exists(CONTENT_LOG)
+    with open(CONTENT_LOG, "a", encoding="utf-8-sig") as f:
+        if new: f.write("time,run,mode,set,image\n")
+        f.write(f"{datetime.now():%Y-%m-%d %H:%M},{run_id},{mode},{content.get('name','')},{os.path.basename(image_path)}\n")
 
 def type_into(driver, element, text):
     """כותב טקסט ישירות לתוך Chrome – בלי לוח ההעתקה.
@@ -497,8 +527,11 @@ def run_post():
         print(f"[{now_str}] אין קבוצות לפרסם כרגע"); return
     random.shuffle(groups)  # סדר אחר בכל פעם – נראה פחות כמו בוט
 
-    texts = get_texts_for_groups(len(groups))
-    image_path = get_image_path()
+    content = current_content(config)
+    texts = get_texts_for_groups(len(groups), content)
+    image_path = get_image_path(content)
+    content_line = (f"🖼 Post set: **{content.get('name', 'old')}** · image: "
+                    f"**{os.path.splitext(os.path.basename(image_path))[0]}**")
     title = config.get("post_title", "")
     total = len(groups)
     print(f"\n[{now_str}] {mode} מתחיל – {total} קבוצות, {min_gap}-{max_gap} דקות בין קבוצה לקבוצה")
@@ -510,6 +543,7 @@ def run_post():
     pending = load_pending() if run_mode == "real" else {}
     last_posts = load_json(LAST_POST_FILE) if run_mode == "real" else {}
     avoid_repeats(groups, texts, last_posts)
+    log_content(run_id, run_mode, content, image_path)
     survival = []      # האם הפוסט הקודם בכל קבוצה עדיין שם
     measured = {}      # ספירה אחרי פרסום, לכל קבוצה
     global CHROME_DIED
@@ -551,7 +585,7 @@ def run_post():
                 pending.pop(group["id"]); save_pending(pending)
                 return False
             try:
-                with open(os.path.join("posts/texts", p["text"]), encoding="utf-8") as f:
+                with open(text_path(p["text"]), encoding="utf-8") as f:
                     snippet = report.snippet_of(f.read())
                 n = report._count_on(driver, f"https://www.facebook.com/groups/{group['id']}/my_pending_content", snippet)
             except Exception as e:
@@ -567,7 +601,7 @@ def run_post():
             rec = last_posts.get(group["id"])
             if not rec: return
             try:
-                with open(os.path.join("posts/texts", rec["text"]), encoding="utf-8") as f:
+                with open(text_path(rec["text"]), encoding="utf-8") as f:
                     snippet = report.snippet_of(f.read())
                 n = report._count_on(driver, f"https://www.facebook.com/groups/{group['id']}/my_posted_content", snippet)
             except Exception as e:
@@ -642,7 +676,7 @@ def run_post():
                     save_state(state)
 
         report.save_survival(survival, SURVIVAL_CSV)
-        text = report.build_report(results, started, run_mode, notes, survival)
+        text = report.build_report(results, started, run_mode, notes, survival, content_line)
         print("\n" + text)
         report.send_discord(text)
         return results

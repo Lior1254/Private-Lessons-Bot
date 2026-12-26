@@ -41,5 +41,18 @@
   ],
 
   "post_hours": { "start": 8, "end": 23 },
-  "shabbat": { "friday_cutoff": "15:00", "saturday_end": "19:40" }
+  "shabbat": { "friday_cutoff": "15:00", "saturday_end": "19:40" },
+  "_content_plan_note": "איזה טקסטים ותמונות מפרסמים – כל שלב מתאריך from ועד השלב הבא (תיקיות בתוך posts/). פירוט ב-CONTENT_PLAN.md",
+  "content_plan": [
+    { "from": "2026-12-26", "name": "exam", "texts": "texts_b", "images": "images_b" },
+    { "from": "2027-01-13", "name": "exam (no bagrut text)", "texts": "texts_b", "images": "images_b", "skip": ["b2.txt"] },
+    { "from": "2027-01-31", "name": "old + b8", "texts": "texts", "images": "images", "extra": ["texts_later/b8.txt"] }
+  ],
+  "_reminders_note": "תזכורות ל-Discord בתאריכים האלה (reminders.py). התוכנית המלאה ב-CONTENT_PLAN.md",
+  "reminders": [
+    { "date": "2027-01-13", "text": "The math bagrut is over, so from today the bot stopped posting **b2** (the bagrut text). Nothing to do." },
+    { "date": "2027-01-31", "text": "Exam season is over. From today the bot posts the **old set + b8** (second half of the year). Nothing to do." },
+    { "date": "2027-02-21", "text": "The old set has run 3 weeks. Ask Claude for a new image or 2–3 new texts and the next switch." },
+    { "date": "2027-05-03", "text": "Summer bagrut is on 26–27/05. Ask Claude to start the **exam set** again (with the new date in b2)." }
+  ]
 }

@@ -125,6 +125,13 @@ def main():
         import report
         report.ping_healthcheck(today_summary())
 
+    if not TEST:   # תזכורות: "פנה אליך מישהו השבוע?" + מתי להחליף טקסטים/תמונה (CONTENT_PLAN.md)
+        try:
+            import reminders, report
+            reminders.send_due(config, report.send_discord)
+        except Exception as e:
+            log.info(f"תזכורות נכשלו: {e}")
+
     import bot
     if bot.CHROME_DIED:
         log.info("Chrome נפל באמצע הריצה – לא מרדים את המחשב")

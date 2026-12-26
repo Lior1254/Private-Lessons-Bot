@@ -134,7 +134,7 @@ def removed_streak_notes(survival, path):
             notes.append(f"🗑️ **{x['name']}** removed your post 3 times in a row – the admin probably deletes ads, consider disabling it")
     return notes
 
-def build_report(results, started, mode, extra_notes=(), survival=()):
+def build_report(results, started, mode, extra_notes=(), survival=(), content_line=""):
     counts = {k: sum(1 for r in results if r["status"] == k) for k in ICONS}
     ok = counts["published"] + counts["pending"]
     minutes = (datetime.now() - started).total_seconds() / 60
@@ -144,8 +144,9 @@ def build_report(results, started, mode, extra_notes=(), survival=()):
     else:
         title = f"🤖 **Run #{number}** · {started:%a %d/%m/%Y · %H:%M}"
     lines = [title,
-             f"**{ok}/{len(results)} posted**  ·  ⏱ {minutes:.0f} min  ·  📅 {last_week} real run{'' if last_week == 1 else 's'} in the last 7 days",
-             ""]
+             f"**{ok}/{len(results)} posted**  ·  ⏱ {minutes:.0f} min  ·  📅 {last_week} real run{'' if last_week == 1 else 's'} in the last 7 days"]
+    if content_line: lines.append(content_line)
+    lines.append("")
     lines += [f"{ICONS[k]} {NAMES[k]}: **{counts[k]}**" for k in ICONS if k not in ("waiting", "notmember") or counts[k]]
     lines += ["", "**Groups**"]
     order = {"failed": 0, "unverified": 1, "pending": 2, "waiting": 3, "notmember": 4, "published": 5}

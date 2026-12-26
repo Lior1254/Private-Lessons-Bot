@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;700;800;900&display=block" rel="stylesheet">
+<style>
+  :root { /*VARS*/ }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { width: 1080px; height: 1350px; }
+  body { background: var(--bg); font-family: 'Rubik', sans-serif; color: var(--ink); position: relative; overflow: hidden; }
+  .blob { position: absolute; border-radius: 50%; background: var(--blob); }
+  .wm { position: absolute; color: var(--wm); font-weight: 800; direction: ltr; }
+  .wrap { position: absolute; inset: 0 72px; }
+  .badge { position: absolute; top: 70px; right: 0; background: var(--badge); color: var(--badge-ink); font-weight: 700;
+           font-size: 30px; padding: 14px 30px; border-radius: 40px; }
+  .badge b { color: var(--dot); }
+  h1 { position: absolute; top: 168px; right: 0; left: 0; font-weight: 900; font-size: 90px; line-height: 1.12; white-space: nowrap; }
+  .hl { position: relative; z-index: 1; color: var(--hl-ink); }
+  .hl::after { content: ""; position: absolute; z-index: -1; right: -16px; left: -16px; top: 14px; bottom: 0px; background: var(--hl); border-radius: 18px; transform: rotate(-1.5deg); }
+  .sub { position: absolute; top: 400px; right: 0; font-size: 36px; color: var(--grey); }
+  .sub b { color: var(--ink); font-weight: 700; }
+  .cards { position: absolute; top: 500px; right: 0; left: 0; display: flex; gap: 24px; }
+  .card { flex: 1; background: var(--card); border: 3px solid var(--card-border); border-radius: 28px; padding: 26px 28px;
+          box-shadow: 0 8px 0 var(--card-border); height: 228px; }
+  .card .k { color: var(--k); font-weight: 800; font-size: 30px; }
+  .card .t { font-weight: 800; font-size: 38px; margin-top: 16px; }
+  .card .d { font-size: 28px; color: var(--grey); margin-top: 8px; line-height: 1.3; }
+  .offer { position: absolute; top: 768px; right: 0; left: 0; height: 148px; background: var(--offer); color: var(--offer-ink);
+           border: 3px solid var(--card-border); border-radius: 28px; display: flex; align-items: center;
+           justify-content: space-between; padding: 0 44px; box-shadow: 0 8px 0 var(--card-border); }
+  .offer .big { font-weight: 900; font-size: 64px; }
+  .offer .small { font-size: 30px; font-weight: 500; line-height: 1.35; text-align: right; }
+  .who { position: absolute; top: 960px; right: 0; font-size: 31px; line-height: 1.75; }
+  .who .name { font-weight: 800; font-size: 34px; }
+  .foot { position: absolute; bottom: 0; left: 0; right: 0; height: 150px; background: #25D366; color: #fff;
+          display: flex; align-items: center; justify-content: space-between; padding: 0 80px; }
+  .foot .cta { font-weight: 800; font-size: 36px; line-height: 1.3; }
+  .foot .cta span { display: block; font-weight: 500; font-size: 27px; opacity: .95; }
+  .foot .num { font-weight: 900; font-size: 68px; direction: ltr; letter-spacing: 1px; }
+</style>
+</head>
+<body>
+  <div style="position:absolute;inset:0;overflow:hidden"><div class="blob" style="width:520px;height:520px;top:-200px;left:-180px;"></div>
+  <div class="blob" style="width:380px;height:380px;top:1020px;left:-140px;"></div></div>
+  <div class="wm" style="top:60px; left:70px; font-size:90px;">{ }</div>
+  <div class="wm" style="top:1080px; left:30px; font-size:110px;">E = mc²</div>
+
+  <div class="wrap">
+    <div class="badge">📅 תקופת מבחנים <b>•</b> בגרויות חורף</div>
+    <h1><span class="hl">המבחן</span> מתקרב<br>והחומר עוד לא סגור?</h1>
+    <div class="sub">חזרה ממוקדת <b>רק על מה שקשה לך</b> – לא הכל מההתחלה.</div>
+
+    <div class="cards">
+      <div class="card"><div class="k">01</div><div class="t">שולחים נושא</div><div class="d">ותאריך המבחן</div></div>
+      <div class="card"><div class="k">02</div><div class="t">בונים תוכנית</div><div class="d">קצרה וממוקדת<br>עד יום המבחן</div></div>
+      <div class="card"><div class="k">03</div><div class="t">פותרים יחד</div><div class="d">מבחנים קודמים<br>עד שזה יושב</div></div>
+    </div>
+
+    <div class="offer">
+      <div class="big">שיעור ראשון 50 ₪</div>
+      <div class="small">במקום 100 ₪<br>בלי התחייבות</div>
+    </div>
+
+    <div class="who">
+      <div class="name">ליאור • ממוצע בגרות 111</div>
+      <div>מתמטיקה • פיזיקה • מדעי המחשב · 5 יח"ל, מגשימים סייבר</div>
+      <div>📍 אצלי ברמות, באר שבע • 💻 או בזום עם טאבלט</div>
+    </div>
+  </div>
+
+  <div class="foot">
+    <div class="cta">שלח הודעה בוואטסאפ<span>אפשר גם לאותו שבוע</span></div>
+    <div class="num">050-8335788</div>
+  </div>
+</body>
+</html>

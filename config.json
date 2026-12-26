@@ -8,7 +8,7 @@
     "friday_time": "12:30",
     "min_minutes_between_groups": 2,
     "max_minutes_between_groups": 6,
-    "min_hours_between_posts_same_group": 20
+    "min_hours_between_posts_same_group": 14
   },
 
   "groups": [

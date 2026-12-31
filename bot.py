@@ -103,6 +103,14 @@ def get_image_path(content=None, today=None):
     day = (today or datetime.now().date()).toordinal()
     return os.path.abspath(os.path.join(folder, images[(day // 2) % len(images)]))
 
+RUN_DONE_FILE = "logs/run_done.json"
+
+def mark_run_done(run_id):
+    """הריצה של היום הגיעה עד הסוף. scheduled_run --catchup בודק את זה כשהמחשב נדלק/מתעורר."""
+    with open(RUN_DONE_FILE, "w", encoding="utf-8") as f:
+        json.dump({"date": datetime.now().strftime("%Y-%m-%d"), "run": run_id,
+                   "time": datetime.now().isoformat(timespec="seconds")}, f)
+
 CONTENT_LOG = "logs/content_log.csv"
 
 def log_content(run_id, mode, content, image_path):
@@ -522,12 +530,15 @@ def run_post():
         last = state.get(g["id"])
         if last and not config.get("test_mode"):
             hours = (datetime.now() - datetime.fromisoformat(last)).total_seconds() / 3600
-            if hours < max(min_hours, g.get("every_days", 1) * 24 - 4):
+            # every_days=1 → 14 שעות (מ-20:30 אתמול ל-16:30 היום יש רק 20 שעות, ולפני כן זה דילג על הקבוצות)
+            if hours < max(min_hours, g.get("every_days", 1) * 24 - 10):
                 print(f"  דילוג על '{g['name']}' – פורסם לפני {hours:.0f} שעות")
                 continue
         groups.append(g)
     if not groups:
-        print(f"[{now_str}] אין קבוצות לפרסם כרגע"); return
+        print(f"[{now_str}] אין קבוצות לפרסם כרגע")
+        if not os.environ.get("BOT_DEMO"): mark_run_done("no groups left")
+        return
     random.shuffle(groups)  # סדר אחר בכל פעם – נראה פחות כמו בוט
 
     content = current_content(config)
@@ -682,6 +693,7 @@ def run_post():
         text = report.build_report(results, started, run_mode, notes, survival, content_line)
         print("\n" + text)
         report.send_discord(text)
+        if run_mode == "real": mark_run_done(run_id)   # רק ריצה שהגיעה עד הסוף נחשבת "גמורה"
         return results
     except ChromeDied as e:
         # Chrome נעלם באמצע (המחשב נרדם / Chrome קרס): עוצרים, מדווחים, ולא ממשיכים מחר בשעה אקראית

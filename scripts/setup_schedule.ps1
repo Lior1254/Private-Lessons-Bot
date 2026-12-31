@@ -25,6 +25,24 @@ Register-ScheduledTask -TaskName $taskName -Trigger $triggers -Action $action -S
   -Principal $principal -Description "Posts private-lesson ads to Facebook groups" -Force | Out-Null
 Write-Host "OK - scheduled task '$taskName' created."
 
+# Catch-up task: every time you log in to Windows or the PC wakes up, finish today's run if it was cut off
+# (PC turned off / went to sleep in the middle) or missed. scheduled_run.py --catchup exits quietly
+# when there is nothing to do, and never puts the PC to sleep. A lock file stops two copies running together.
+$user = "$env:USERDOMAIN\$env:USERNAME"
+$logon = New-ScheduledTaskTrigger -AtLogOn -User $user
+$logon.Delay = "PT2M"          # let Wi-Fi connect first
+$cls = Get-CimClass -ClassName MSFT_TaskEventTrigger -Namespace Root/Microsoft/Windows/TaskScheduler
+$wake = New-CimInstance -CimClass $cls -ClientOnly
+$wake.Enabled = $true
+$wake.Subscription = "<QueryList><Query Id='0' Path='System'><Select Path='System'>*[System[Provider[@Name='Microsoft-Windows-Power-Troubleshooter'] and EventID=1]]</Select></Query></QueryList>"
+$wake.Delay = "PT3M"           # after a scheduled wake the normal task starts first and holds the lock
+$catchAction = New-ScheduledTaskAction -Execute $py -Argument "`"$script`" --catchup" -WorkingDirectory $root
+$catchSettings = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries `
+  -ExecutionTimeLimit (New-TimeSpan -Hours 2) -MultipleInstances IgnoreNew
+Register-ScheduledTask -TaskName "FacebookLessonsBot_CatchUp" -Trigger @($logon, $wake) -Action $catchAction `
+  -Settings $catchSettings -Principal $principal -Description "Finishes today's Facebook post run after the PC starts or wakes" -Force | Out-Null
+Write-Host "OK - catch-up task 'FacebookLessonsBot_CatchUp' created (runs at log in and on wake)."
+
 # Allow wake timers (needed so Windows can wake the PC for the task)
 powercfg /SETACVALUEINDEX SCHEME_CURRENT SUB_SLEEP RTCWAKE 1
 powercfg /SETDCVALUEINDEX SCHEME_CURRENT SUB_SLEEP RTCWAKE 1
